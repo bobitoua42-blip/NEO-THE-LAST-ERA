@@ -1,0 +1,361 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>NEO : THE LAST ERA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#05090e;color:white;font-family:Arial}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#brand{position:absolute;top:18px;left:18px;font-size:17px;font-weight:bold;letter-spacing:3px;color:#c5eaff;text-shadow:0 0 15px #168cbb}
+#mission{position:absolute;top:55px;left:18px;background:#07121bd9;padding:12px;border-left:3px solid #54d9ff;font-size:12px;line-height:1.6}
+#health{position:absolute;top:18px;right:18px;font-size:12px;color:#bdeaff}
+#health span{display:block;margin-top:7px;width:110px;height:6px;background:#26333e;border-radius:8px}
+#health i{display:block;width:100%;height:100%;background:#42c9ee;border-radius:8px}
+#controls{position:absolute;bottom:30px;left:20px;right:20px;display:flex;justify-content:space-between;align-items:end}
+#joy{width:115px;height:115px;border:2px solid #a7d8ed88;background:#172a3b99;border-radius:50%;position:relative;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:32px;top:32px;width:47px;height:47px;border-radius:50%;background:#8adfff;box-shadow:0 0 18px #36bde9}
+.actions{display:flex;gap:12px;align-items:end}
+.action{width:68px;height:68px;border-radius:50%;background:#102c43dd;border:2px solid #64d9ff;color:white;font-weight:bold;font-size:10px;pointer-events:auto;touch-action:none}
+#attack{width:76px;height:76px;border-color:#e6a66b;background:#44291cdd}
+#hint{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:10px;color:#b8d5e4}
+#intro{position:fixed;inset:0;background:linear-gradient(90deg,#02070df2,#071421bb),url('');display:flex;align-items:center;justify-content:center;text-align:center;padding:25px}
+#intro h1{font-size:34px;letter-spacing:4px;margin:0;color:#d5efff}
+#intro h2{font-size:13px;letter-spacing:5px;color:#66d9ff;font-weight:normal}
+#intro p{font-size:13px;line-height:1.7;color:#c2d2df;max-width:300px;margin:25px auto}
+#start{padding:15px 35px;background:#17628a;color:white;border:1px solid #83e4ff;font-weight:bold;letter-spacing:2px;border-radius:3px}
+#notice{position:absolute;top:43%;width:100%;text-align:center;color:#a7edff;font-size:16px;text-shadow:0 0 15px #00aaff;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="hud">
+<div id="brand">NÉO : THE LAST ERA</div>
+<div id="mission">MISSION 01 — LE RÉVEIL<br>Explore le laboratoire.<br>Découvre le secret du NÉO CORE.</div>
+<div id="health">KAEL <span><i></i></span></div>
+<div id="notice"></div>
+<div id="controls">
+<div id="joy"><div id="stick"></div></div>
+<div class="actions">
+<button class="action" id="power">RÉSONANCE</button>
+<button class="action" id="attack">ATTAQUE</button>
+</div>
+</div>
+<div id="hint">JOYSTICK : DÉPLACEMENT • RÉSONANCE : POUVOIR • ATTAQUE : COMBAT</div>
+</div>
+<div id="intro">
+<div>
+<h1>NÉO</h1>
+<h2>THE LAST ERA</h2>
+<p>2198 — Après la Grande Rupture.<br><br>Un survivant se réveille dans un laboratoire abandonné. La vérité attend dans les profondeurs.</p>
+<button id="start">COMMENCER</button>
+</div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x101c29);
+scene.fog=new THREE.Fog(0x101c29,12,48);
+
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x9fc9e8,0x20252d,1.8));
+
+const light=new THREE.DirectionalLight(0xb8ddff,2.4);
+light.position.set(-7,12,8);
+light.castShadow=true;
+scene.add(light);
+
+const blueLight=new THREE.PointLight(0x00baff,18,18);
+blueLight.position.set(0,3,-9);
+scene.add(blueLight);
+
+function material(color,metal=0,rough=.7){
+ return new THREE.MeshStandardMaterial({color,metalness:metal,roughness:rough});
+}
+
+// SOL DU LABORATOIRE
+const floor=new THREE.Mesh(
+ new THREE.PlaneGeometry(60,60),
+ material(0x303c46,.45,.8)
+);
+floor.rotation.x=-Math.PI/2;
+floor.position.y=0;
+floor.receiveShadow=true;
+scene.add(floor);
+
+// CARREAUX DU SOL
+const grid=new THREE.GridHelper(60,30,0x496b7c,0x344653);
+grid.position.y=.015;
+scene.add(grid);
+
+// MURS ET PILIERS
+function box(x,y,z,w,h,d,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color,.35,.75));
+ m.position.set(x,y,z);
+ m.castShadow=true;
+ m.receiveShadow=true;
+ scene.add(m);
+ return m;
+}
+box(0,5,-19,40,10,1,0x35434e);
+box(-13,5,0,1,10,38,0x303c49);
+box(13,5,0,1,10,38,0x303c49);
+box(0,5,19,40,10,1,0x35434e);
+
+for(let z=-15;z<18;z+=9){
+ box(-9,4,z,1.3,8,1.3,0x53616c);
+ box(9,4,z,1.3,8,1.3,0x53616c);
+}
+
+// DÉBRIS
+for(let i=0;i<22;i++){
+ const rock=new THREE.Mesh(
+  new THREE.DodecahedronGeometry(.4+Math.random()*.6),
+  material(0x48545d,.3,.9)
+ );
+ rock.position.set((Math.random()-.5)*20,.25,Math.random()*28-13);
+ rock.rotation.set(Math.random(),Math.random(),Math.random());
+ rock.castShadow=true;
+ scene.add(rock);
+}
+
+// RÉACTEUR NÉO CORE
+const core=new THREE.Group();
+core.position.set(0,2.7,-12);
+scene.add(core);
+
+const sphere=new THREE.Mesh(
+ new THREE.IcosahedronGeometry(1.5,2),
+ new THREE.MeshStandardMaterial({
+  color:0x087eaf,emissive:0x007cbd,
+  emissiveIntensity:2,metalness:.7,roughness:.2,
+  wireframe:false
+ })
+);
+core.add(sphere);
+
+const ring=new THREE.Mesh(
+ new THREE.TorusGeometry(2.1,.08,12,80),
+ new THREE.MeshBasicMaterial({color:0x5ee8ff})
+);
+ring.rotation.x=.9;
+core.add(ring);
+
+const coreLight=new THREE.PointLight(0x00caff,25,22);
+core.add(coreLight);
+
+// PERSONNAGE KAEL
+const hero=new THREE.Group();
+scene.add(hero);
+
+const suit=material(0x273747,.55,.5);
+const skin=material(0xa87558);
+const dark=material(0x101a25,.3,.7);
+
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,6,12),suit);
+body.position.y=1.15;
+body.castShadow=true;
+hero.add(body);
+
+const head=new THREE.Mesh(new THREE.SphereGeometry(.29,20,16),skin);
+head.position.y=1.92;
+hero.add(head);
+
+const hair=new THREE.Mesh(new THREE.SphereGeometry(.3,16,10),dark);
+hair.scale.set(1, .48,1);
+hair.position.y=2.08;
+hero.add(hair);
+
+const backpack=new THREE.Mesh(new THREE.BoxGeometry(.55,.7,.25),dark);
+backpack.position.set(0,1.2,.4);
+hero.add(backpack);
+
+const energyCore=new THREE.Mesh(
+ new THREE.SphereGeometry(.13,16,12),
+ new THREE.MeshBasicMaterial({color:0x38dfff})
+);
+energyCore.position.set(0,1.35,-.43);
+hero.add(energyCore);
+
+function limb(x,y,z){
+ const m=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.48,4,8),suit);
+ m.position.set(x,y,z);
+ hero.add(m);
+ return m;
+}
+const legs=[limb(-.2,.43,0),limb(.2,.43,0)];
+hero.position.set(0,0,7);
+
+// CRÉATURE MUTANTE
+const enemy=new THREE.Group();
+const monsterMat=material(0x344c49,.2,.8);
+const monster=new THREE.Mesh(new THREE.CapsuleGeometry(.65,.9,5,10),monsterMat);
+monster.position.y=1.15;
+enemy.add(monster);
+const eyeMat=new THREE.MeshBasicMaterial({color:0xff4d39});
+for(let x of [-.22,.22]){
+ const eye=new THREE.Mesh(new THREE.SphereGeometry(.09),eyeMat);
+ eye.position.set(x,1.75,-.52);
+ enemy.add(eye);
+}
+enemy.position.set(3,0,-6);
+scene.add(enemy);
+
+// COMMANDES TACTILES
+let dx=0,dy=0,active=false;
+const joy=document.getElementById('joy');
+const stick=document.getElementById('stick');
+
+function moveJoy(e){
+ const r=joy.getBoundingClientRect();
+ let x=e.clientX-r.left-r.width/2;
+ let y=e.clientY-r.top-r.height/2;
+ const length=Math.hypot(x,y);
+ if(length>34){x=x/length*34;y=y/length*34}
+ dx=x/34;dy=y/34;
+ stick.style.left=(32+x)+'px';
+ stick.style.top=(32+y)+'px';
+}
+joy.addEventListener('pointerdown',e=>{
+ active=true;joy.setPointerCapture(e.pointerId);moveJoy(e);
+});
+joy.addEventListener('pointermove',e=>{if(active)moveJoy(e)});
+function stop(){
+ active=false;dx=0;dy=0;
+ stick.style.left='32px';stick.style.top='32px';
+}
+joy.addEventListener('pointerup',stop);
+joy.addEventListener('pointercancel',stop);
+
+let playing=false;
+let attackTime=0;
+let pulse=null;
+let messageTime=0;
+
+function say(t){
+ const n=document.getElementById('notice');
+ n.textContent=t;
+ messageTime=2;
+}
+document.getElementById('start').onclick=()=>{
+ playing=true;
+ document.getElementById('intro').style.display='none';
+ say('KAEL — MISSION ACTIVÉE');
+};
+
+document.getElementById('power').addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ if(!playing||pulse)return;
+ pulse=new THREE.Mesh(
+  new THREE.RingGeometry(.4,.65,48),
+  new THREE.MeshBasicMaterial({color:0x52eaff,transparent:true,opacity:1,side:THREE.DoubleSide})
+ );
+ pulse.rotation.x=-Math.PI/2;
+ pulse.position.set(hero.position.x,.1,hero.position.z);
+ scene.add(pulse);
+ say('RÉSONANCE ACTIVÉE');
+});
+
+document.getElementById('attack').addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ if(!playing)return;
+ attackTime=.35;
+ say('ATTAQUE !');
+ if(enemy.visible&&hero.position.distanceTo(enemy.position)<4){
+  enemy.visible=false;
+  say('CRÉATURE ÉLIMINÉE');
+ }
+});
+
+// CLAVIER POUR TEST SUR ORDINATEUR
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+const clock=new THREE.Clock();
+const forward=new THREE.Vector3();
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ const time=clock.elapsedTime;
+
+ sphere.rotation.y+=dt*.35;
+ ring.rotation.z+=dt*.25;
+ coreLight.intensity=20+Math.sin(time*2)*5;
+
+ if(playing){
+  let x=dx,y=dy;
+  if(keys.w||keys.arrowup)y=-1;
+  if(keys.s||keys.arrowdown)y=1;
+  if(keys.a||keys.arrowleft)x=-1;
+  if(keys.d||keys.arrowright)x=1;
+
+  forward.set(x,0,y);
+  if(forward.length()>1)forward.normalize();
+
+  if(forward.length()>.05){
+   hero.position.x+=forward.x*4*dt;
+   hero.position.z+=forward.z*4*dt;
+   hero.rotation.y=Math.atan2(forward.x,forward.z);
+   legs[0].rotation.x=Math.sin(time*12)*.6;
+   legs[1].rotation.x=-Math.sin(time*12)*.6;
+  }else{
+   legs[0].rotation.x=0;
+   legs[1].rotation.x=0;
+  }
+
+  hero.position.x=THREE.MathUtils.clamp(hero.position.x,-9,9);
+  hero.position.z=THREE.MathUtils.clamp(hero.position.z,-17,13);
+
+  const target=new THREE.Vector3(
+   hero.position.x,
+   hero.position.y+4.3,
+   hero.position.z+8.5
+  );
+  camera.position.lerp(target,dt*3.5);
+  camera.lookAt(hero.position.x,1.2,hero.position.z-2);
+
+  if(attackTime>0)attackTime-=dt;
+
+  if(pulse){
+   pulse.scale.multiplyScalar(1+dt*3);
+   pulse.material.opacity-=dt*.65;
+   if(pulse.material.opacity<=0){
+    scene.remove(pulse);pulse=null;
+   }
+  }
+ }
+
+ if(messageTime>0){
+  messageTime-=dt;
+  if(messageTime<=0)document.getElementById('notice').textContent='';
+ }
+
+ renderer.render(scene,camera);
+}
+camera.position.set(0,5,15);
+camera.lookAt(0,1,0);
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
